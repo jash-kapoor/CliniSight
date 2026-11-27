@@ -39,6 +39,8 @@ PARSED_REPORTS_DIR = Path(
 )
 REPORT_PAGES_DIR = UPLOAD_DIR / "report_pages"
 MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", "25"))
+REPORT_TTL_HOURS = int(os.getenv("REPORT_TTL_HOURS", "24"))
+CHAT_DB_PATH = Path(os.getenv("CHAT_DB_PATH", str(SERVER_DIR / "data" / "chat.db")))
 
 
 def get_report_pages_dir(report_id: str) -> Path:

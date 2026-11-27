@@ -9,22 +9,22 @@ class TestClientPhase6(unittest.TestCase):
     def test_flag_badge_normal(self):
         badge = get_flag_badge("normal")
         self.assertIn("NORMAL", badge)
-        self.assertIn("#dcfce7", badge)
+        self.assertIn("#E3EEE5", badge)
 
     def test_flag_badge_high(self):
         badge = get_flag_badge("high")
         self.assertIn("HIGH", badge)
-        self.assertIn("#ffedd5", badge)
+        self.assertIn("#FBE9DC", badge)
 
     def test_flag_badge_low(self):
         badge = get_flag_badge("low")
         self.assertIn("LOW", badge)
-        self.assertIn("#e0f2fe", badge)
+        self.assertIn("#E7ECF0", badge)
 
     def test_flag_badge_critical(self):
         badge = get_flag_badge("critical")
         self.assertIn("CRITICAL", badge)
-        self.assertIn("#fee2e2", badge)
+        self.assertIn("#F8E3E0", badge)
 
     def test_flag_badge_unknown(self):
         badge = get_flag_badge("random_string")
@@ -60,11 +60,11 @@ class TestClientPhase6(unittest.TestCase):
     def test_theme_css(self):
         from client.theme import get_theme_css, COLORS
         css = get_theme_css()
-        self.assertIn("chat-layout-wrapper", css)
-        self.assertIn("max-width: 800px", css)
-        self.assertIn("report-chip", css)
-        self.assertIn("chat-input-caption", css)
-        self.assertIn("primary", COLORS)
+        self.assertIn("FAF6F0", css)   # page background
+        self.assertIn("6E473B", css)   # cocoa / primary
+        self.assertIn("291C0E", css)   # espresso heading
+        self.assertIn("espresso", COLORS)
+        self.assertIn("cocoa", COLORS)
 
     def test_report_chip_formatting(self):
         import streamlit as st

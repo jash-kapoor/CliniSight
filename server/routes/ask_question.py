@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from logger import logger
 from modules.chat_memory import memory_manager
+from modules.lab_parser import touch_report_access
 from modules.query_handlers import handle_chat_query, handle_chat_query_stream
 
 router = APIRouter()
@@ -85,6 +86,9 @@ async def ask_question_endpoint(
             session_id or "default",
         )
 
+        if report_id:
+            touch_report_access(report_id)
+
         result = handle_chat_query(
             question=question.strip(),
             report_id=report_id,
@@ -140,6 +144,9 @@ async def ask_question_stream_endpoint(
             report_id or "global",
         )
 
+        if report_id:
+            touch_report_access(report_id)
+
         return StreamingResponse(
             handle_chat_query_stream(
                 question=question.strip(),
@@ -158,11 +165,25 @@ async def ask_question_stream_endpoint(
         )
 
 
+@router.get(
+    "/chat/history/{session_id}",
+    summary="Get full persisted chat history for a session",
+)
+async def get_chat_history(session_id: str, report_id: Optional[str] = None):
+    """Return full persisted message list including sources and emergency banners."""
+    messages = memory_manager.get_full_history(session_id, report_id=report_id)
+    return {
+        "session_id": session_id,
+        "report_id": report_id,
+        "messages": messages,
+    }
+
+
 @router.delete(
     "/chat/history/{session_id}",
     summary="Clear conversation memory for a session",
 )
-async def clear_chat_history(session_id: str):
+async def clear_chat_history(session_id: str, report_id: Optional[str] = None):
     """Clear conversational memory turns for the given session ID."""
-    memory_manager.clear_history(session_id)
+    memory_manager.clear_history(session_id, report_id=report_id)
     return {"message": f"Conversation history for session '{session_id}' cleared successfully."}

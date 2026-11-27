@@ -1,5 +1,12 @@
 # CliniSight: Medical Laboratory Report Explainer
 
+## Run the Streamlit client
+
+```bash
+cd client && streamlit run app.py
+```
+
+
 CliniSight is an educational laboratory report explanation system that ingests photographed or scanned diagnostic blood test reports, performs dual-pass vision and OCR extraction, recomputes clinical reference flags deterministically in Python, provides a human-in-the-loop verification interface, and generates grounded clinical insights and conversational explanations with strict medical safety guardrails.
 
 ---
@@ -168,11 +175,19 @@ source .venv/bin/activate       # On Windows: .venv\Scripts\activate
 # Install dependencies (pinned to Streamlit 1.65.0)
 pip install -r requirements.txt
 
-# Start the Streamlit application
-streamlit run app.py --server.port 8501
+# Start the Streamlit application (theme and UI configuration are loaded automatically from .streamlit/config.toml)
+streamlit run app.py
 ```
 
 Access the web interface at `http://localhost:8501`. A synthetic test document is available under `samples/sample_blood_report.pdf` to test upload and verification immediately.
+
+---
+
+## State Persistence, Retention & Privacy
+
+- **Reload & Restart Persistence**: The backend stores parsed report JSONs, vector namespaces, and SQLite chat history (`server/data/chat.db`). The Streamlit client keeps only `report`, `session`, and `section` identifiers in URL query parameters (`st.query_params`)—never patient names, test values, or health data—and restores state automatically on reload via `GET /report/{report_id}/state` and `GET /chat/history/{session_id}`.
+- **Retention (`REPORT_TTL_HOURS`)**: Reports expire automatically after `REPORT_TTL_HOURS` of inactivity (default `24` hours; configurable in `server/.env`). An automated cleanup task runs at server startup and once per hour to purge expired parsed JSONs, cached insights, rendered page images, uploaded files, vector namespaces, and SQLite chat rows.
+- **Shareable Links Caution**: Report links (`?report=<id>`) use unguessable tokens, but anyone with the link can view that report until it is manually deleted via **Delete Report & Purge Data** or expires after `REPORT_TTL_HOURS`.
 
 ---
 

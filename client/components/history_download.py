@@ -18,7 +18,7 @@ def render_history_download():
         st.sidebar.markdown("---")
         st.sidebar.markdown("### Export Chat History")
         
-        chat_text = "AI MEDICAL ASSISTANT - CLINICAL CHAT TRANSCRIPT\n"
+        chat_text = "CliniSight Chat Transcript\n"
         chat_text += f"Report ID: {st.session_state.get('report_id', 'N/A')}\n"
         chat_text += "=" * 60 + "\n\n"
         

@@ -1,0 +1,5 @@
+REPORT CONTEXT:
+{context}
+
+PATIENT QUESTION:
+{question}

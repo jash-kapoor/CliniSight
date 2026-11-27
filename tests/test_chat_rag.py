@@ -287,7 +287,7 @@ class TestChatRAGPhase5(unittest.TestCase):
         self.assertIn("Dr. Mira", cleaned_t1)
 
         # Turn 2: Ongoing turn (history exists), introduction must be stripped
-        raw_t2 = "Hello Test Patient! I am Dr. Mira, your clinical lab explainer. Your platelet count is normal."
+        raw_t2 = "Hello Test Patient! I am Dr. Mira, your CliniSight explainer. Your platelet count is normal."
         cleaned_t2 = clean_chat_answer(raw_t2, is_ongoing_turn=True)
         self.assertNotIn("Dr. Mira", cleaned_t2)
         self.assertIn("Your platelet count is normal.", cleaned_t2)

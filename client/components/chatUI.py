@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import uuid
 from typing import Any, Dict, List, Optional
 import requests
@@ -29,13 +30,15 @@ except (ImportError, AttributeError):
         API_URL = os.environ.get("API_URL", "http://127.0.0.1:8000").rstrip("/")
 
 try:
-    from utils.api import ask_question_api, clear_chat_history_api
+    from utils.api import ask_question_api, clear_chat_history_api, get_chat_history_api
     from utils.compat import get_stretch_kwarg
     from utils.emoji import strip_emoji
+    from utils.routing import extract_param_value
 except ImportError:
-    from client.utils.api import ask_question_api, clear_chat_history_api
+    from client.utils.api import ask_question_api, clear_chat_history_api, get_chat_history_api
     from client.utils.compat import get_stretch_kwarg
     from client.utils.emoji import strip_emoji
+    from client.utils.routing import extract_param_value
 
 
 def get_report_chip_text() -> str:
@@ -127,9 +130,13 @@ def render_chat_header(session_id: str) -> None:
             help="Reset chat history and start a fresh consultation",
             **get_stretch_kwarg(st.button),
         ):
-            clear_chat_history_api(session_id)
-            st.session_state["chat_session_id"] = f"session_{uuid.uuid4().hex[:8]}"
+            active_report_id = st.session_state.get("report_id")
+            clear_chat_history_api(session_id, report_id=active_report_id)
+            new_session_id = f"sess_{secrets.token_urlsafe(12)}"
+            st.session_state["chat_session_id"] = new_session_id
+            st.query_params["session"] = new_session_id
             st.session_state["chat_messages"] = []
+            st.session_state["chat_history_loaded_for"] = (active_report_id, new_session_id)
             st.session_state["pending_chat_prompt"] = None
             st.rerun()
 
@@ -144,7 +151,7 @@ def render_empty_state_suggestions() -> Optional[str]:
     """Render the 4 outlined suggestion buttons during empty state."""
     st.markdown(
         """
-        <div style="margin: 16px 0 10px 0; font-size: 0.9rem; font-weight: 600; color: var(--text-color, #475569);">
+        <div style="margin: 16px 0 10px 0; font-size: 0.9rem; font-weight: 600; color: var(--text-color, #6E473B);">
             Suggested questions to begin:
         </div>
         """,
@@ -265,7 +272,7 @@ def stream_assistant_reply(
                             event = json.loads(event_str)
                             etype = event.get("type")
                             if etype == "chunk":
-                                chunk = strip_emoji(event.get("text", ""))
+                                chunk = strip_emoji(event.get("text", ""), preserve_whitespace=True)
                                 full_answer += chunk
                                 yield chunk
                             elif etype == "emergency":
@@ -367,14 +374,26 @@ def render_chat() -> Optional[str]:
         st.info("Please upload and analyze a lab report first to begin clinical Q&A.", icon=":material/info:")
         return None
 
-    # Persistent session memory
+    # Persistent session memory synced with URL ?session= param
     if "chat_session_id" not in st.session_state:
-        st.session_state["chat_session_id"] = f"session_{uuid.uuid4().hex[:8]}"
+        qp_session = extract_param_value(st.query_params, "session")
+        st.session_state["chat_session_id"] = qp_session or f"sess_{secrets.token_urlsafe(12)}"
 
     session_id = st.session_state["chat_session_id"]
+    if st.query_params.get("session") != session_id:
+        st.query_params["session"] = session_id
 
     if "chat_messages" not in st.session_state:
         st.session_state["chat_messages"] = []
+
+    restored_history = False
+    target_history_key = (report_id, session_id)
+    if st.session_state.get("chat_history_loaded_for") != target_history_key:
+        ok_hist, hist_data = get_chat_history_api(session_id, report_id=report_id)
+        if ok_hist and isinstance(hist_data, dict):
+            st.session_state["chat_messages"] = hist_data.get("messages", [])
+            restored_history = bool(st.session_state["chat_messages"])
+        st.session_state["chat_history_loaded_for"] = target_history_key
 
     pending_selection: Optional[str] = None
 
@@ -421,5 +440,8 @@ def render_chat() -> Optional[str]:
                     render_sources_expander(msg.get("sources"))
 
     st.markdown('</div>', unsafe_allow_html=True)  # Close .chat-layout-wrapper
+
+    if restored_history:
+        scroll_to_bottom()
 
     return pending_selection

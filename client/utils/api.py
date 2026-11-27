@@ -59,6 +59,19 @@ def get_report_api(report_id: str) -> Tuple[bool, Any]:
         return False, str(exc)
 
 
+def get_report_state_api(report_id: str) -> Tuple[bool, Any]:
+    """Retrieve persisted report state (status, report, summary, insights) by report ID."""
+    try:
+        resp = requests.get(f"{API_URL}/report/{report_id}/state", timeout=DEFAULT_TIMEOUT)
+        if resp.status_code == 200:
+            return True, resp.json()
+        if resp.status_code == 404:
+            return False, {"not_found": True, "detail": "This report is no longer available"}
+        return False, {"not_found": False, "detail": resp.text}
+    except Exception as exc:
+        return False, {"not_found": False, "detail": str(exc)}
+
+
 def get_report_summary_api(report_id: str) -> Tuple[bool, Any]:
     """
     Retrieve clinical insights summary (plain-language overview, priority findings,
@@ -108,10 +121,23 @@ def ask_question_api(
         return False, str(exc)
 
 
-def clear_chat_history_api(session_id: str) -> Tuple[bool, Any]:
+def get_chat_history_api(session_id: str, report_id: Optional[str] = None) -> Tuple[bool, Any]:
+    """Fetch full persisted chat history for a session and optional report ID."""
+    try:
+        params = {"report_id": report_id} if report_id else None
+        resp = requests.get(f"{API_URL}/chat/history/{session_id}", params=params, timeout=20)
+        if resp.status_code == 200:
+            return True, resp.json()
+        return False, resp.text
+    except Exception as exc:
+        return False, str(exc)
+
+
+def clear_chat_history_api(session_id: str, report_id: Optional[str] = None) -> Tuple[bool, Any]:
     """Clear conversational memory for a given session."""
     try:
-        resp = requests.delete(f"{API_URL}/chat/history/{session_id}", timeout=20)
+        params = {"report_id": report_id} if report_id else None
+        resp = requests.delete(f"{API_URL}/chat/history/{session_id}", params=params, timeout=20)
         if resp.status_code == 200:
             return True, resp.json()
         return False, resp.text

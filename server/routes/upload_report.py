@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import io
-import uuid
+import secrets
 from pathlib import Path
 from typing import List, Optional
 
@@ -98,7 +98,7 @@ async def upload_report(
     if len(upload_list) > 1:
         upload_list.sort(key=lambda f: f.filename or "")
 
-    report_id = uuid.uuid4().hex[:12]
+    report_id = secrets.token_urlsafe(16)
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     saved_inputs = []
     primary_filename = upload_list[0].filename or "report.pdf"
@@ -192,7 +192,50 @@ async def get_report(report_id: str):
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Lab report with ID '{report_id}' was not found.",
         )
+    save_parsed_report(report_data, touch_access=True)
     return report_data.model_dump()
+
+
+@router.get(
+    "/report/{report_id}/state",
+    summary="Restore full report state (status, report data, summary, and insights if confirmed)",
+)
+async def get_report_state(report_id: str):
+    """
+    Return the full persisted state for a report ID:
+    - status: pending_verification | incomplete | confirmed
+    - report: parsed report data
+    - summary: summary counts
+    - insights: generated lazily if confirmed and missing
+    Returns 404 for unknown or expired report IDs.
+    """
+    report_data = load_parsed_report(report_id)
+    if not report_data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Lab report with ID '{report_id}' was not found or has expired.",
+        )
+
+    save_parsed_report(report_data, touch_access=True)
+    summary = report_data.summary or build_report_summary(report_data)
+
+    insights_payload = None
+    if report_data.status == "confirmed" or report_data.verified_by_user:
+        insights_obj = generate_report_insights(report_id)
+        insights_payload = (
+            insights_obj.model_dump()
+            if hasattr(insights_obj, "model_dump")
+            else insights_obj
+        )
+
+    return {
+        "report_id": report_id,
+        "status": report_data.status,
+        "verified_by_user": report_data.verified_by_user,
+        "report": report_data.model_dump(),
+        "summary": summary.model_dump() if hasattr(summary, "model_dump") else summary,
+        "insights": insights_payload,
+    }
 
 
 @router.get(

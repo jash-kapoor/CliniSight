@@ -1,0 +1,6 @@
+Is this result low, normal or high? Answer with one word.
+
+Test: {test_name}
+Observed Value: {value}
+Unit: {unit}
+Biological Reference Range: {reference_range}

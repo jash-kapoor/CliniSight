@@ -24,7 +24,14 @@ tests/fixtures_original/
 server/local_vectorstore/
 server/parsed_reports/
 server/uploaded_docs/
+server/data/
 
 # OS artifacts
 .DS_Store
 Thumbs.db
+
+# Evaluation harness outputs & transient data
+eval/outputs/
+eval/review.md
+eval/data/
+

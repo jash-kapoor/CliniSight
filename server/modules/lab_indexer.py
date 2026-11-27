@@ -308,10 +308,50 @@ def delete_report(report_id: str) -> dict:
         except Exception:
             pass
 
+    deleted_chat_rows = 0
+    try:
+        from modules.chat_memory import memory_manager
+        deleted_chat_rows = memory_manager.delete_report_history(report_id)
+        if deleted_chat_rows:
+            logger.info("Deleted %d chat row(s) for report %s", deleted_chat_rows, report_id)
+    except Exception as exc:
+        logger.warning("Failed to delete chat history for report %s: %s", report_id, exc)
+
     return {
         "report_id": report_id,
         "deleted_vectors": deleted_vectors,
         "deleted_json": deleted_json,
         "deleted_pdf": deleted_pdf,
+        "deleted_chat_rows": deleted_chat_rows,
         "message": f"Report {report_id} and all associated data deleted successfully.",
     }
+
+
+def cleanup_expired_reports(ttl_hours: Optional[int] = None) -> int:
+    """
+    Scan persisted reports and delete any whose last_accessed_at exceeds REPORT_TTL_HOURS.
+    Returns the number of expired reports removed.
+    """
+    from modules.lab_parser import is_report_expired, load_parsed_report
+
+    if not PARSED_REPORTS_DIR.exists():
+        return 0
+
+    removed = 0
+    for json_path in list(PARSED_REPORTS_DIR.glob("*.json")):
+        if json_path.name.endswith("_insights.json"):
+            continue
+        report_id = json_path.stem
+        data = load_parsed_report(report_id, check_expiry=False)
+        if data is None:
+            continue
+        if is_report_expired(data, json_path=json_path, ttl_hours=ttl_hours):
+            try:
+                delete_report(report_id)
+                removed += 1
+            except Exception as exc:
+                logger.warning("Failed to delete expired report %s: %s", report_id, exc)
+
+    if removed > 0:
+        logger.info("Expired report cleanup removed %d report(s)", removed)
+    return removed

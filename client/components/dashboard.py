@@ -20,13 +20,13 @@ except ImportError:
 def get_flag_badge(flag: str) -> str:
     flag_lower = (flag or "").lower()
     if flag_lower == "normal":
-        return '<span style="background-color: #dcfce7; color: #166534; padding: 4px 10px; border-radius: 4px; font-weight: 600; font-size: 0.8rem; letter-spacing: 0.03em;">NORMAL</span>'
+        return '<span style="background-color: #E3EEE5; color: #2F5E3F; padding: 4px 10px; border-radius: 4px; font-weight: 600; font-size: 0.8rem; letter-spacing: 0.03em;">NORMAL</span>'
     elif flag_lower == "high":
-        return '<span style="background-color: #ffedd5; color: #9a3412; padding: 4px 10px; border-radius: 4px; font-weight: 600; font-size: 0.8rem; letter-spacing: 0.03em;">HIGH</span>'
+        return '<span style="background-color: #FBE9DC; color: #9A3F12; padding: 4px 10px; border-radius: 4px; font-weight: 600; font-size: 0.8rem; letter-spacing: 0.03em;">HIGH</span>'
     elif flag_lower == "low":
-        return '<span style="background-color: #e0f2fe; color: #075985; padding: 4px 10px; border-radius: 4px; font-weight: 600; font-size: 0.8rem; letter-spacing: 0.03em;">LOW</span>'
+        return '<span style="background-color: #E7ECF0; color: #405566; padding: 4px 10px; border-radius: 4px; font-weight: 600; font-size: 0.8rem; letter-spacing: 0.03em;">LOW</span>'
     elif flag_lower == "critical":
-        return '<span style="background-color: #fee2e2; color: #991b1b; padding: 4px 10px; border-radius: 4px; font-weight: 700; font-size: 0.8rem; letter-spacing: 0.03em;">CRITICAL</span>'
+        return '<span style="background-color: #F8E3E0; color: #8F2323; padding: 4px 10px; border-radius: 4px; font-weight: 700; font-size: 0.8rem; letter-spacing: 0.03em;">CRITICAL</span>'
     else:
         return '<span style="background-color: rgba(148, 163, 184, 0.15); color: inherit; padding: 4px 10px; border-radius: 4px; font-weight: 500; font-size: 0.8rem;">UNKNOWN</span>'
 
@@ -35,9 +35,9 @@ def get_severity_badge_html(badge_text: str) -> str:
     clean = strip_emoji(badge_text)
     lower = clean.lower()
     if "high" in lower:
-        return f'<span style="background-color: #fee2e2; color: #991b1b; padding: 3px 9px; border-radius: 4px; font-weight: 600; font-size: 0.82rem;">{clean}</span>'
+        return f'<span style="background-color: #F8E3E0; color: #8F2323; padding: 3px 9px; border-radius: 4px; font-weight: 600; font-size: 0.82rem;">{clean}</span>'
     elif "medium" in lower:
-        return f'<span style="background-color: #ffedd5; color: #9a3412; padding: 3px 9px; border-radius: 4px; font-weight: 600; font-size: 0.82rem;">{clean}</span>'
+        return f'<span style="background-color: #FBE9DC; color: #9A3F12; padding: 3px 9px; border-radius: 4px; font-weight: 600; font-size: 0.82rem;">{clean}</span>'
     elif "low" in lower:
         return f'<span style="background-color: #fef9c3; color: #854d0e; padding: 3px 9px; border-radius: 4px; font-weight: 600; font-size: 0.82rem;">{clean}</span>'
     return f'<span style="background-color: rgba(148, 163, 184, 0.15); color: inherit; padding: 3px 9px; border-radius: 4px; font-weight: 600; font-size: 0.82rem;">{clean}</span>'
@@ -101,7 +101,7 @@ def render_dashboard():
         st.markdown(f"**Diagnostic Lab:** {p_lab}")
         st.markdown(f"**Report ID:** `{st.session_state.get('report_id', 'N/A')}`")
 
-    st.markdown("<hr style='margin: 15px 0; border: 0; border-top: 1px solid rgba(148, 163, 184, 0.2);'>", unsafe_allow_html=True)
+    st.markdown("<hr style='margin: 15px 0; border: 0; border-top: 1px solid #E1D4C2;'>", unsafe_allow_html=True)
 
     # Urgent Critical Banner if any critical parameter exists
     if critical_count > 0:
@@ -153,7 +153,7 @@ def render_dashboard():
     with m_col4:
         crit_bg = "rgba(239, 68, 68, 0.15)" if critical_count > 0 else "var(--secondary-background-color, rgba(148, 163, 184, 0.08))"
         crit_border = "rgba(239, 68, 68, 0.5)" if critical_count > 0 else "rgba(148, 163, 184, 0.25)"
-        crit_color = "#ef4444" if critical_count > 0 else "inherit"
+        crit_color = "#8F2323" if critical_count > 0 else "inherit"
         st.markdown(
             textwrap.dedent(f"""
             <div style="background-color: {crit_bg}; border: 1px solid {crit_border}; border-radius: 10px; padding: 16px; text-align: center; color: inherit;">
@@ -165,7 +165,7 @@ def render_dashboard():
             unsafe_allow_html=True,
         )
 
-    st.markdown("<hr style='margin: 20px 0; border: 0; border-top: 1px solid rgba(148, 163, 184, 0.2);'>", unsafe_allow_html=True)
+    st.markdown("<hr style='margin: 20px 0; border: 0; border-top: 1px solid #E1D4C2;'>", unsafe_allow_html=True)
 
     # 3. Plain-Language Doctor Overview
     if insights and insights.get("overview"):

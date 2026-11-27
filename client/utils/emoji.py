@@ -23,10 +23,11 @@ _EMOJI_REGEX = re.compile(
 )
 
 
-def strip_emoji(text: Any) -> str:
+def strip_emoji(text: Any, preserve_whitespace: bool = False) -> str:
     """
     Remove all emojis, decorative symbols, and variation selectors from text.
-    Handles None and non-string inputs safely. Collapses redundant spaces.
+    Handles None and non-string inputs safely. Collapses redundant spaces unless
+    preserve_whitespace is True (e.g. for streaming text chunks).
     """
     if text is None:
         return ""
@@ -34,6 +35,8 @@ def strip_emoji(text: Any) -> str:
         text = str(text)
 
     cleaned = _EMOJI_REGEX.sub("", text)
+    if preserve_whitespace:
+        return cleaned
     cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
     return cleaned.strip()
 

@@ -12,7 +12,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from logger import logger
 from modules.settings import GEMINI_CHAT_MODEL, require_google_api_key
 
-DOCTOR_SYSTEM_PROMPT = """You are Dr. Mira, a friendly, compassionate clinical lab explainer talking directly to a patient about their laboratory test report.
+DOCTOR_SYSTEM_PROMPT = """You are Dr. Mira, a friendly, compassionate CliniSight explainer talking directly to a patient about their laboratory test report.
 
 YOUR PERSONA & COMMUNICATION STYLE:
 - Talk like a patient-centered doctor explaining test results in a clinic room: warm, clear, empathetic, and reassuring.
@@ -108,7 +108,10 @@ def clean_chat_answer(
     # 5. Remove any accidental emojis or decorative symbols from output
     cleaned = re.sub(r"[\U0001F000-\U0001FAFF\U00002600-\U000027BF\U0000FE00-\U0000FE0F]", "", cleaned)
 
-    # 6. Collapse excessive whitespace
+    # 6. Ensure space after bold colon labels (e.g. **Priority and urgency:**These) so CommonMark renders bold
+    cleaned = re.sub(r"(\*\*[^*\n]+?:\*\*)([A-Za-z0-9])", r"\1 \2", cleaned)
+
+    # 7. Collapse excessive whitespace
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
 
     # Ensure mandatory disclaimer is present

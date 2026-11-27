@@ -169,6 +169,8 @@ class LabReportData(BaseModel):
     page_count: int = 1
     page_dimensions: Dict[int, List[int]] = Field(default_factory=dict)
     summary: Optional[ReportSummary] = None
+    created_at: Optional[str] = None
+    last_accessed_at: Optional[str] = None
 
 
 class UploadReportResponse(BaseModel):
@@ -1933,9 +1935,56 @@ def parse_lab_report_file(
 # Storage & Retrieval Utilities
 # ---------------------------------------------------------------------------
 
-def save_parsed_report(data: LabReportData) -> Path:
+def _utc_now_iso() -> str:
+    """Return current UTC time as ISO-8601 string."""
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _parse_iso_dt(value: Optional[str]):
+    """Parse an ISO-8601 timestamp into a timezone-aware UTC datetime."""
+    if not value:
+        return None
+    from datetime import datetime, timezone
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def is_report_expired(
+    data: LabReportData,
+    json_path: Optional[Path] = None,
+    ttl_hours: Optional[int] = None,
+) -> bool:
+    """Return True if a report's last_accessed_at (or created_at / mtime) exceeds REPORT_TTL_HOURS."""
+    from datetime import datetime, timedelta, timezone
+    from modules.settings import REPORT_TTL_HOURS
+
+    effective_ttl = REPORT_TTL_HOURS if ttl_hours is None else ttl_hours
+    if effective_ttl <= 0:
+        return False
+
+    ref_dt = _parse_iso_dt(data.last_accessed_at) or _parse_iso_dt(data.created_at)
+    if ref_dt is None and json_path is not None and json_path.exists():
+        ref_dt = datetime.fromtimestamp(json_path.stat().st_mtime, tz=timezone.utc)
+    if ref_dt is None:
+        return False
+
+    return (datetime.now(timezone.utc) - ref_dt) > timedelta(hours=effective_ttl)
+
+
+def save_parsed_report(data: LabReportData, touch_access: bool = True) -> Path:
     """Save structured report data to JSON disk cache."""
     PARSED_REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    now_iso = _utc_now_iso()
+    if not data.created_at:
+        data.created_at = now_iso
+    if touch_access or not data.last_accessed_at:
+        data.last_accessed_at = now_iso
     target_path = PARSED_REPORTS_DIR / f"{data.report_id}.json"
     with open(target_path, "w", encoding="utf-8") as handle:
         json.dump(data.model_dump(), handle, indent=2, ensure_ascii=False)
@@ -1943,15 +1992,28 @@ def save_parsed_report(data: LabReportData) -> Path:
     return target_path
 
 
-def load_parsed_report(report_id: str) -> Optional[LabReportData]:
-    """Retrieve cached report data by report ID."""
+def touch_report_access(report_id: str) -> Optional[LabReportData]:
+    """Update last_accessed_at on an existing non-expired report."""
+    data = load_parsed_report(report_id, check_expiry=True)
+    if data is None:
+        return None
+    save_parsed_report(data, touch_access=True)
+    return data
+
+
+def load_parsed_report(report_id: str, check_expiry: bool = True) -> Optional[LabReportData]:
+    """Retrieve cached report data by report ID. Returns None if missing or expired."""
     target_path = PARSED_REPORTS_DIR / f"{report_id}.json"
     if not target_path.exists():
         return None
     try:
         with open(target_path, "r", encoding="utf-8") as handle:
             payload = json.load(handle)
-        return LabReportData.model_validate(payload)
+        data = LabReportData.model_validate(payload)
+        if check_expiry and is_report_expired(data, json_path=target_path):
+            logger.info("Report %s has expired (exceeded REPORT_TTL_HOURS)", report_id)
+            return None
+        return data
     except Exception as exc:
         logger.error("Failed to load parsed report %s: %s", report_id, exc)
         return None

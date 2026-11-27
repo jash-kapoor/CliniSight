@@ -195,10 +195,13 @@ def handle_chat_query(
     is_emergency, emergency_warning = detect_safety_escalation(question, docs)
     is_emergency_symptom = any(s in question.lower() for s in EMERGENCY_SYMPTOM_KEYWORDS)
 
-    # 3. Retrieve conversation history & session turn count
-    history_str = memory_manager.format_history_for_prompt(effective_session, limit=6)
-    existing_history = memory_manager.get_history(effective_session)
+    # 3. Retrieve conversation history & session turn count BEFORE persisting current user message
+    history_str = memory_manager.format_history_for_prompt(effective_session, limit=6, report_id=report_id)
+    existing_history = memory_manager.get_history(effective_session, report_id=report_id)
     is_ongoing_turn = len(existing_history) > 0
+
+    # Persist user message immediately
+    memory_manager.add_message(effective_session, "user", question, report_id=report_id)
 
     # 4. Format context text (omit lab details on emergency symptoms to avoid walkthrough)
     context_str = "" if is_emergency_symptom else "\n\n".join(d.page_content for d in docs)
@@ -221,8 +224,15 @@ def handle_chat_query(
         is_emergency_symptom=is_emergency_symptom,
     )
 
-    # 7. Record turn in conversation memory
-    memory_manager.add_turn(effective_session, question, answer)
+    # 7. Persist assistant message
+    memory_manager.add_message(
+        effective_session,
+        "assistant",
+        answer,
+        report_id=report_id,
+        sources=sources,
+        emergency_warning=emergency_warning,
+    )
 
     return {
         "answer": answer,
@@ -251,9 +261,12 @@ def handle_chat_query_stream(
     is_emergency, emergency_warning = detect_safety_escalation(question, docs)
     is_emergency_symptom = any(s in question.lower() for s in EMERGENCY_SYMPTOM_KEYWORDS)
 
-    history_str = memory_manager.format_history_for_prompt(effective_session, limit=6)
-    existing_history = memory_manager.get_history(effective_session)
+    history_str = memory_manager.format_history_for_prompt(effective_session, limit=6, report_id=report_id)
+    existing_history = memory_manager.get_history(effective_session, report_id=report_id)
     is_ongoing_turn = len(existing_history) > 0
+
+    # Persist user message immediately so reload during streaming preserves it
+    memory_manager.add_message(effective_session, "user", question, report_id=report_id)
 
     context_str = "" if is_emergency_symptom else "\n\n".join(d.page_content for d in docs)
 
@@ -291,8 +304,15 @@ def handle_chat_query_stream(
         is_emergency_symptom=is_emergency_symptom,
     )
 
-    # Update conversation memory
-    memory_manager.add_turn(effective_session, question, full_answer)
+    # Persist assistant message when complete
+    memory_manager.add_message(
+        effective_session,
+        "assistant",
+        full_answer,
+        report_id=report_id,
+        sources=sources,
+        emergency_warning=emergency_warning,
+    )
 
     # Final metadata event with sources and flags
     done_event = json.dumps({

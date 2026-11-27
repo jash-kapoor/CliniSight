@@ -1,0 +1,7 @@
+Extract every test result as JSON: test name, value, unit, reference range, flag (low/normal/high).
+Respond ONLY with a valid JSON array of objects. Each object must have these exact keys:
+- "test_name": string
+- "value": string or number
+- "unit": string or null
+- "reference_range": string or null
+- "flag": "low" | "normal" | "high" | "unknown"

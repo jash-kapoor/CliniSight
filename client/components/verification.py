@@ -104,9 +104,9 @@ def render_verification_screen():
     needs_review_count = len(needs_review_items)
     confirmed_count = total_tests - needs_review_count
 
-    banner_color = "#fef3c7" if needs_review_count > 0 else "#ecfdf5"
+    banner_color = "#F7EDD0" if needs_review_count > 0 else "#E3EEE5"
     border_color = "#f59e0b" if needs_review_count > 0 else "#10b981"
-    text_color = "#92400e" if needs_review_count > 0 else "#065f46"
+    text_color = "#7A5A06" if needs_review_count > 0 else "#2F5E3F"
 
     st.markdown(
         textwrap.dedent(f"""
@@ -247,7 +247,12 @@ def render_verification_screen():
             **get_stretch_kwarg(st.data_editor),
         )
 
-        st.caption("Tip: You can edit values, change units or reference intervals, delete rows, or add missing tests at the bottom.")
+        has_unsaved = not edited_df.fillna("").astype(str).equals(df.fillna("").astype(str))
+        st.session_state["verify_has_unsaved_edits"] = has_unsaved
+        if has_unsaved:
+            st.warning("You have unsaved edits. Click 'Recalculate & Save Changes' to keep your edits.")
+
+        st.caption("Save changes to keep your edits. You can edit values, units, reference intervals, delete rows, or add missing tests.")
 
         # Action Buttons
         btn_col1, btn_col2 = st.columns([1, 1.2])
@@ -261,6 +266,7 @@ def render_verification_screen():
                         ok_rep, rep_data = get_report_api(report_id)
                         if ok_rep:
                             st.session_state["report_data"] = rep_data
+                        st.session_state["verify_has_unsaved_edits"] = False
                         st.success("Changes saved and flags recomputed.")
                         st.rerun()
                     else:
@@ -284,6 +290,7 @@ def render_verification_screen():
                             if ok_rep:
                                 st.session_state["report_data"] = rep_data
                             st.session_state["verified_by_user"] = True
+                            st.session_state["verify_has_unsaved_edits"] = False
                             st.session_state["insights"] = conf_res.get("insights")
                             if st.session_state.get("upload_response"):
                                 st.session_state["upload_response"]["verified_by_user"] = True
