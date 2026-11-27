@@ -191,6 +191,64 @@ Access the web interface at `http://localhost:8501`. A synthetic test document i
 
 ---
 
+## Deploy
+
+CliniSight deploys as two services: the FastAPI backend and the Streamlit client.
+
+### Option A: Oracle Cloud Always Free (Recommended -- full features + persistent storage)
+
+The backend runs on an Oracle Cloud ARM VM (24 GB RAM, 200 GB disk, free forever). An automated setup script handles everything.
+
+**Prerequisites:** An Oracle Cloud account (free sign-up at [cloud.oracle.com](https://cloud.oracle.com); requires card for identity verification, never charged for Always Free resources).
+
+1. **Create an Always Free VM** in Oracle Cloud Console (Compute -> Instances -> Create Instance):
+   - Shape: `VM.Standard.A1.Flex` (ARM), 1 OCPU, 6 GB RAM
+   - Image: Ubuntu 22.04 Minimal (aarch64)
+   - Add your SSH public key
+   - Under Networking, use a public subnet
+
+2. **Add Ingress Rule for port 8000**: VCN -> Security Lists -> Default -> Add Ingress Rule:
+   - Source CIDR: `0.0.0.0/0`, Protocol: TCP, Destination Port: `8000`
+
+3. **SSH in and run the setup script**:
+   ```bash
+   ssh ubuntu@<your-vm-public-ip>
+   git clone https://github.com/jash-kapoor/CliniSight.git ~/CliniSight
+   cd ~/CliniSight
+   chmod +x deploy/setup-oracle-vm.sh
+   ./deploy/setup-oracle-vm.sh
+   ```
+
+4. Verify: `curl http://<your-vm-public-ip>:8000/health` should return `{"status":"ok"}`
+
+### Option B: Render Free (Quick setup, reduced features)
+
+Render's free tier has 512 MB RAM, so `ENABLE_OCR_CROSSCHECK` must be `"false"` (peak ~375 MB vs ~684 MB with OCR). Storage is ephemeral (data resets on redeploy).
+
+1. Push to GitHub with `render.yaml`, `server/Dockerfile`, and `server/requirements.txt` committed.
+2. Create a **Blueprint** in Render connected to your GitHub repo. Render reads `render.yaml`.
+3. Set secrets in Render: `GOOGLE_API_KEY`, `API_SHARED_SECRET`, `ALLOWED_ORIGINS`.
+
+### Deploy Client on Streamlit Community Cloud
+
+1. Create a new app at [share.streamlit.io](https://share.streamlit.io) pointing to your GitHub repo.
+2. Set **Main file path** to `client/app.py`. Streamlit Cloud installs `client/requirements.txt` automatically.
+3. In **App Settings -> Secrets**, configure:
+   ```toml
+   BACKEND_URL = "http://<your-vm-public-ip>:8000"
+   API_SHARED_SECRET = "same-secret-as-backend"
+   DEMO_MODE = "false"
+   ```
+
+### Post-Deploy Verification Checklist
+
+- `GET <backend-url>/health` returns `{"status": "ok"}` without an API key.
+- Protected endpoints (e.g. `GET /report/test/state`) return `401` without `X-API-Key`.
+- Upload `samples/sample_blood_report.pdf`, verify page images render on Verify, confirm, and ask a question in Dr. Mira chat.
+- Restart the backend (`docker compose restart`) and confirm existing reports and chat history survive.
+
+---
+
 ## Running Automated Tests
 
 Run the test suite from the repository root:

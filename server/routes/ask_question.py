@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from typing import Optional
 
+import modules.settings as settings
 from fastapi import APIRouter, Form, HTTPException, Request, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from logger import logger
+from middlewares.rate_limiter import check_rate_limit, question_rate_limiter
 from modules.chat_memory import memory_manager
 from modules.lab_parser import touch_report_access
 from modules.query_handlers import handle_chat_query, handle_chat_query_stream
@@ -62,6 +64,8 @@ async def ask_question_endpoint(
     - Returns answer, sources, priority_flags, and disclaimer
     """
     try:
+        check_rate_limit(question_rate_limiter, request, settings.RATE_LIMIT_QUESTIONS_PER_HOUR)
+
         # Support both JSON and Form post data
         content_type = request.headers.get("content-type", "")
         if "application/json" in content_type:
@@ -80,8 +84,8 @@ async def ask_question_endpoint(
             )
 
         logger.info(
-            "Chat question received: '%s' (report_id=%s, session_id=%s)",
-            question[:60],
+            "Chat question received (chars=%d, report_id=%s, session_id=%s)",
+            len(question),
             report_id or "global",
             session_id or "default",
         )
@@ -122,6 +126,8 @@ async def ask_question_stream_endpoint(
     - type 'done': final payload with full answer, sources, priority flags, and disclaimer
     """
     try:
+        check_rate_limit(question_rate_limiter, request, settings.RATE_LIMIT_QUESTIONS_PER_HOUR)
+
         content_type = request.headers.get("content-type", "")
         if "application/json" in content_type:
             try:
@@ -139,8 +145,8 @@ async def ask_question_stream_endpoint(
             )
 
         logger.info(
-            "Streaming chat question: '%s' (report_id=%s)",
-            question[:60],
+            "Streaming chat question received (chars=%d, report_id=%s)",
+            len(question),
             report_id or "global",
         )
 

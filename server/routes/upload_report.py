@@ -7,11 +7,13 @@ import secrets
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+import modules.settings as settings
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 
 from logger import logger
+from middlewares.rate_limiter import check_rate_limit, upload_rate_limiter
 from modules.insights import ReportInsightSummary, generate_report_insights
 from modules.lab_indexer import delete_report, index_lab_report
 from modules.lab_parser import (
@@ -34,6 +36,20 @@ from modules.settings import MAX_UPLOAD_SIZE_MB, PARSED_REPORTS_DIR, UPLOAD_DIR,
 router = APIRouter()
 
 ALLOWED_EXTENSIONS = {".pdf", ".jpg", ".jpeg", ".png", ".heic", ".heif"}
+_HEIC_BRANDS = {b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1", b"heif"}
+
+
+def detect_file_type_from_bytes(content: bytes) -> Optional[str]:
+    """Identify PDF or supported image formats by magic bytes, not extension."""
+    if len(content) >= 5 and content[:5] == b"%PDF-":
+        return "pdf"
+    if len(content) >= 3 and content[:3] == b"\xff\xd8\xff":
+        return "jpeg"
+    if len(content) >= 8 and content[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if len(content) >= 12 and content[4:8] == b"ftyp" and content[8:12] in _HEIC_BRANDS:
+        return "heic"
+    return None
 
 
 class TestItemUpdate(BaseModel):
@@ -72,6 +88,7 @@ class ConfirmReportPayload(BaseModel):
     summary="Upload, parse, and prepare lab report for human verification (Stages A-D)",
 )
 async def upload_report(
+    request: Request,
     file: Optional[UploadFile] = File(None),
     files: Optional[List[UploadFile]] = File(None),
 ):
@@ -83,6 +100,8 @@ async def upload_report(
     Executes Stage A preprocessing and Stage B vision-first multimodal extraction.
     NOTE: Does NOT index into vector store or generate insights until Stage E verification is confirmed.
     """
+    check_rate_limit(upload_rate_limiter, request, settings.RATE_LIMIT_UPLOADS_PER_HOUR)
+
     upload_list: List[UploadFile] = []
     if files:
         upload_list.extend(files)
@@ -137,6 +156,13 @@ async def upload_report(
                 detail=f"The uploaded file '{clean_name}' is empty.",
             )
 
+        detected_type = detect_file_type_from_bytes(content)
+        if detected_type is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"File '{clean_name}' content does not match a valid PDF, JPG, PNG, or HEIC file.",
+            )
+
         save_path = UPLOAD_DIR / f"{report_id}_p{idx}{ext}"
         with open(save_path, "wb") as handle:
             handle.write(content)
@@ -171,6 +197,7 @@ async def upload_report(
             overall_coverage_pct=report_data.overall_coverage_pct,
             quality_warnings=report_data.quality_warnings,
             page_dimensions=report_data.page_dimensions,
+            ocr_crosscheck_skipped=report_data.ocr_crosscheck_skipped,
         )
     except Exception as exc:
         logger.exception("Error processing lab report %s", report_id)

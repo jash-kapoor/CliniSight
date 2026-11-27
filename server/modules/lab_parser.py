@@ -168,6 +168,7 @@ class LabReportData(BaseModel):
     status: str = "pending_verification"  # pending_verification | confirmed
     page_count: int = 1
     page_dimensions: Dict[int, List[int]] = Field(default_factory=dict)
+    ocr_crosscheck_skipped: bool = False
     summary: Optional[ReportSummary] = None
     created_at: Optional[str] = None
     last_accessed_at: Optional[str] = None
@@ -185,6 +186,7 @@ class UploadReportResponse(BaseModel):
     overall_coverage_pct: float = 100.0
     quality_warnings: List[str] = Field(default_factory=list)
     page_dimensions: Dict[int, List[int]] = Field(default_factory=dict)
+    ocr_crosscheck_skipped: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -1618,7 +1620,16 @@ def parse_lab_report_inputs(
     any_vision_failed = False
     fallback_test_keys = set()
 
-    # 2. Process each page through Stages B & C
+    # 2. Process each page sequentially through Stages B & C, releasing images after each page
+    import gc
+    import modules.settings as settings
+
+    ocr_crosscheck_skipped = not settings.ENABLE_OCR_CROSSCHECK
+    if ocr_crosscheck_skipped:
+        all_warnings.append(
+            "Independent OCR cross-check was skipped (ENABLE_OCR_CROSSCHECK=false)."
+        )
+
     for bundle in bundles:
         p_num = bundle.page_number
         pages_quality.append({
@@ -1634,9 +1645,12 @@ def parse_lab_report_inputs(
         total_q_score += bundle.quality.quality_score
         raw_text_by_page[p_num] = bundle.text_layer
 
-        # Independent traditional OCR pass (RapidOCR) on the target displayed image coordinate space
-        target_display_img = bundle.cleaned_image if bundle.cleaned_image else bundle.original_image
-        ocr_result: OCRPageResult = run_traditional_ocr(target_display_img, p_num)
+        if settings.ENABLE_OCR_CROSSCHECK:
+            # Independent traditional OCR pass (RapidOCR) on the target displayed image coordinate space
+            target_display_img = bundle.cleaned_image if bundle.cleaned_image else bundle.original_image
+            ocr_result: OCRPageResult = run_traditional_ocr(target_display_img, p_num)
+        else:
+            ocr_result = OCRPageResult(page_number=p_num, full_text="", items=[], numeric_tokens=[])
         ocr_texts_by_page[p_num] = ocr_result.full_text
         ocr_results_by_page[p_num] = ocr_result
 
@@ -1691,6 +1705,12 @@ def parse_lab_report_inputs(
         ocr_cand = extract_patient_info_from_text(p_text_combo, page_number=p_num)
         if ocr_cand:
             fallback_patient_candidates.append((p_num, ocr_cand))
+
+        # Release per-page image buffers immediately to keep peak RAM low
+        bundle.original_image = None
+        bundle.cleaned_image = None
+        bundle.vision_jpeg_bytes = b""
+        gc.collect()
 
     # 3. Merge patient information across pages (prefer vision over regex fallback)
     merged_name = None
@@ -1899,6 +1919,7 @@ def parse_lab_report_inputs(
         status=report_status,
         page_count=len(bundles),
         page_dimensions=page_dimensions,
+        ocr_crosscheck_skipped=ocr_crosscheck_skipped,
     )
 
     # 8. Build summary & persist

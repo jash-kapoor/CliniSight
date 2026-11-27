@@ -42,6 +42,31 @@ MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", "25"))
 REPORT_TTL_HOURS = int(os.getenv("REPORT_TTL_HOURS", "24"))
 CHAT_DB_PATH = Path(os.getenv("CHAT_DB_PATH", str(SERVER_DIR / "data" / "chat.db")))
 
+# Deployment, CORS, Auth, and Demo Mode settings
+HOST = os.getenv("HOST", "0.0.0.0")
+PORT = int(os.getenv("PORT", "8000"))
+
+
+def parse_allowed_origins(raw: str | None = None) -> list[str]:
+    """Parse comma-separated ALLOWED_ORIGINS into a cleaned list."""
+    value = os.getenv("ALLOWED_ORIGINS", "") if raw is None else raw
+    origins = [item.strip().rstrip("/") for item in value.split(",") if item.strip()]
+    if not origins:
+        return ["http://localhost:8501", "http://127.0.0.1:8501"]
+    return origins
+
+
+ALLOWED_ORIGINS = parse_allowed_origins()
+API_SHARED_SECRET = os.getenv("API_SHARED_SECRET", "").strip()
+DEMO_MODE = os.getenv("DEMO_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+RATE_LIMIT_UPLOADS_PER_HOUR = int(os.getenv("RATE_LIMIT_UPLOADS_PER_HOUR", "10"))
+RATE_LIMIT_QUESTIONS_PER_HOUR = int(os.getenv("RATE_LIMIT_QUESTIONS_PER_HOUR", "60"))
+ENABLE_OCR_CROSSCHECK = os.getenv("ENABLE_OCR_CROSSCHECK", "true").strip().lower() in {"1", "true", "yes", "on"}
+
+# Keep native/ONNX concurrency at 1 for low-memory deployments
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("ORT_NUM_THREADS", "1")
+
 
 def get_report_pages_dir(report_id: str) -> Path:
     """Ensure and return the directory for a report's page images."""

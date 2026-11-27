@@ -24,9 +24,11 @@ from components.verification import render_verification_screen
 from theme import get_theme_css
 
 try:
+    from config import is_demo_mode
     from utils.api import get_report_state_api
     from utils.routing import NAV_SECTIONS, extract_param_value, normalize_section, resolve_route_from_state
 except ImportError:
+    from client.config import is_demo_mode
     from client.utils.api import get_report_state_api
     from client.utils.routing import NAV_SECTIONS, extract_param_value, normalize_section, resolve_route_from_state
 
@@ -113,8 +115,12 @@ def main():
         unsafe_allow_html=True,
     )
 
-    # 1. Mandatory Disclaimer Banner
+    # 1. Mandatory Disclaimer Banner (+ Demo Mode banner when enabled)
     render_disclaimer_banner()
+    if is_demo_mode():
+        st.warning(
+            "Demo: please upload only sample or fictional reports. Do not upload real medical information."
+        )
 
     # 2. Sidebar Navigation & Upload Management
     render_uploader_sidebar()

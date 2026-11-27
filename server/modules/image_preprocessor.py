@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import io
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Tuple, Union
 
-import cv2
 import numpy as np
 from PIL import Image, ImageOps
+
+
+def _get_cv2():
+    """Lazy-load OpenCV only when image preprocessing runs."""
+    import cv2
+    return cv2
 
 # Register HEIC opener if available
 try:
@@ -22,8 +28,8 @@ import pypdfium2 as pdfium
 from logger import logger
 
 # Maximum image dimension to cap memory and API payload sizes
-MAX_IMAGE_DIMENSION = 2400
-TARGET_PDF_RENDER_SCALE = 2.5  # ~180-220 DPI
+MAX_IMAGE_DIMENSION = int(os.getenv("MAX_IMAGE_DIMENSION", "1600"))
+TARGET_PDF_RENDER_SCALE = 2.0  # ~144-160 DPI, balances OCR clarity and RAM
 
 
 @dataclass
@@ -67,6 +73,7 @@ def detect_and_deskew(cv_gray: np.ndarray, cv_bgr: np.ndarray) -> np.ndarray:
     Detect document text skew angle using edge contours and rotate the image.
     Caps correction to +/- 45 degrees to avoid accidental 90-degree flips.
     """
+    cv2 = _get_cv2()
     try:
         blurred = cv2.GaussianBlur(cv_gray, (5, 5), 0)
         thresh = cv2.adaptiveThreshold(
@@ -103,6 +110,7 @@ def correct_perspective_if_paper_detected(cv_bgr: np.ndarray) -> np.ndarray:
     If a clear 4-sided convex quadrilateral covering > 35% of the frame is found,
     warp perspective to rectify the page. Otherwise, returns original.
     """
+    cv2 = _get_cv2()
     try:
         h, w = cv_bgr.shape[:2]
         img_area = h * w
@@ -171,6 +179,7 @@ def remove_shadows_and_enhance(cv_bgr: np.ndarray) -> np.ndarray:
     Remove uneven illumination/shadows and enhance contrast for document text readability.
     Uses morphological background division and CLAHE on the luminance channel.
     """
+    cv2 = _get_cv2()
     try:
         lab = cv2.cvtColor(cv_bgr, cv2.COLOR_BGR2LAB)
         l, a, b = cv2.split(lab)
@@ -197,6 +206,7 @@ def remove_shadows_and_enhance(cv_bgr: np.ndarray) -> np.ndarray:
 
 def crop_to_content(cv_bgr: np.ndarray) -> np.ndarray:
     """Crop excessive solid border margins (e.g. scanner borders) if safe."""
+    cv2 = _get_cv2()
     try:
         gray = cv2.cvtColor(cv_bgr, cv2.COLOR_BGR2GRAY)
         h, w = gray.shape[:2]
@@ -223,6 +233,7 @@ def preprocess_page_image(pil_img: Image.Image) -> Image.Image:
     Execute full Stage A preprocessing pipeline:
     Auto-rotate -> Perspective -> Deskew -> Shadow Removal -> Crop.
     """
+    cv2 = _get_cv2()
     # 1. EXIF Auto-rotate
     rotated_pil = auto_rotate_image(pil_img)
 
@@ -262,6 +273,7 @@ def assess_image_quality(pil_img: Image.Image, page_num: int = 1) -> PageQuality
     Evaluate document image clarity, blur, brightness, glare, and edge cutoffs.
     Generates actionable warnings and an aggregate quality score (0.0 - 1.0).
     """
+    cv2 = _get_cv2()
     warnings: List[str] = []
     np_img = np.array(pil_img.convert("RGB"))
     gray = cv2.cvtColor(np_img, cv2.COLOR_RGB2GRAY)

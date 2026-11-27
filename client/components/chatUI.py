@@ -22,20 +22,19 @@ import requests
 import streamlit as st
 
 try:
-    from config import API_URL
+    from config import get_backend_url
 except (ImportError, AttributeError):
-    try:
-        from client.config import API_URL
-    except (ImportError, ModuleNotFoundError):
-        API_URL = os.environ.get("API_URL", "http://127.0.0.1:8000").rstrip("/")
+    from client.config import get_backend_url
+
+API_URL = get_backend_url()
 
 try:
-    from utils.api import ask_question_api, clear_chat_history_api, get_chat_history_api
+    from utils.api import ask_question_api, clear_chat_history_api, get_auth_headers, get_chat_history_api
     from utils.compat import get_stretch_kwarg
     from utils.emoji import strip_emoji
     from utils.routing import extract_param_value
 except ImportError:
-    from client.utils.api import ask_question_api, clear_chat_history_api, get_chat_history_api
+    from client.utils.api import ask_question_api, clear_chat_history_api, get_auth_headers, get_chat_history_api
     from client.utils.compat import get_stretch_kwarg
     from client.utils.emoji import strip_emoji
     from client.utils.routing import extract_param_value
@@ -254,6 +253,7 @@ def stream_assistant_reply(
         resp = requests.post(
             f"{API_URL}/ask/stream",
             json=payload,
+            headers=get_auth_headers(),
             stream=True,
             timeout=90,
         )

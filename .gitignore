@@ -8,6 +8,10 @@
 **/.env.*
 !.env.example
 !**/.env.example
+secrets.toml
+**/.streamlit/secrets.toml
+!secrets.toml.example
+!**/.streamlit/secrets.toml.example
 
 # Python bytecode & cache
 __pycache__/

@@ -1,32 +1,32 @@
 # Web Framework
-fastapi
-uvicorn[standard]
-python-multipart  # for file uploads
+fastapi==0.143.0
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32
 
-# LangChain & Ecosystem
-langchain
-langchain-community
-langchain-core
-langchain-google-genai
-langchain-text-splitters
+# LangChain & Gemini
+langchain==0.2.17
+langchain-community==0.2.19
+langchain-core==0.2.43
+langchain-google-genai==1.0.10
+langchain-text-splitters==0.2.4
 
-# Vectorstore (choose via VECTOR_STORE=chroma|faiss|pinecone)
-chromadb
-faiss-cpu
-pinecone
+# Vectorstore
+chromadb==1.5.9
 
-# PDF Parsing
-pdfplumber
-pypdf  # backend for PyPDFLoader via langchain_community
+# PDF & Image Processing
+pypdfium2==5.14.0
+pdfplumber==0.11.10
+pypdf==6.19.0
+pillow==12.3.0
+pillow-heif==1.8.1
+opencv-python-headless==5.0.0.93
+numpy==2.5.4
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.31.0
 
-# Environment Variables
-python-dotenv
-
-# Typing & Utilities
-pydantic
-requests
-reportlab
-tqdm
-
-# Logging (optional but recommended)
-loguru
+# Configuration & Utilities
+python-dotenv==1.2.4
+pydantic==2.14.0
+requests==2.34.2
+reportlab==5.0.1
+loguru==0.7.3

@@ -1,0 +1,36 @@
+version: "3.9"
+
+services:
+  clinisight-api:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: clinisight-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./server/.env
+    environment:
+      - PORT=8000
+      - HOST=0.0.0.0
+      - ENABLE_OCR_CROSSCHECK=true
+      - DEMO_MODE=false
+    volumes:
+      # Persistent storage: survives container rebuilds and restarts
+      - clinisight-data:/app/data
+      - clinisight-parsed:/app/parsed_reports
+      - clinisight-uploads:/app/uploaded_docs
+      - clinisight-vectorstore:/app/local_vectorstore
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  clinisight-data:
+  clinisight-parsed:
+  clinisight-uploads:
+  clinisight-vectorstore:

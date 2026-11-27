@@ -7,10 +7,10 @@ import pandas as pd
 import streamlit as st
 
 try:
-    from utils.api import confirm_report_api, get_report_api, get_report_page_image_url, get_report_summary_api, update_report_tests_api
+    from utils.api import confirm_report_api, get_report_api, get_report_page_image_bytes_api, get_report_summary_api, update_report_tests_api
     from utils.compat import get_stretch_kwarg
 except ImportError:
-    from client.utils.api import confirm_report_api, get_report_api, get_report_page_image_url, get_report_summary_api, update_report_tests_api
+    from client.utils.api import confirm_report_api, get_report_api, get_report_page_image_bytes_api, get_report_summary_api, update_report_tests_api
     from client.utils.compat import get_stretch_kwarg
 
 
@@ -49,6 +49,13 @@ def render_verification_screen():
     if not report_id or not tests:
         st.warning("No report data available for verification.")
         return
+
+    upload_resp = st.session_state.get("upload_response") or {}
+    if report_data.get("ocr_crosscheck_skipped") or upload_resp.get("ocr_crosscheck_skipped"):
+        st.warning(
+            "Independent OCR cross-check was skipped for this deployment. "
+            "Please verify extracted values carefully against the document image."
+        )
 
     # If the report is already confirmed on backend, proceed to clinical dashboard immediately
     if report_data.get("status") == "confirmed" or report_data.get("verified_by_user"):
@@ -177,8 +184,11 @@ def render_verification_screen():
             if matched and matched.get("bbox"):
                 bbox_str = ",".join(str(x) for x in matched["bbox"])
 
-        img_url = get_report_page_image_url(report_id, selected_page, bbox=bbox_str)
-        st.image(img_url, caption=f"Document Page {selected_page}", **get_stretch_kwarg(st.image))
+        ok_img, img_data = get_report_page_image_bytes_api(report_id, selected_page, bbox=bbox_str)
+        if ok_img:
+            st.image(img_data, caption=f"Document Page {selected_page}", **get_stretch_kwarg(st.image))
+        else:
+            st.warning(f"Could not load page {selected_page} image.")
 
     # RIGHT COLUMN: Interactive Data Editor
     with col_editor:

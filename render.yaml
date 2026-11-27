@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: clinisight-api
+    runtime: docker
+    rootDir: server
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: API_SHARED_SECRET
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: GEMINI_CHAT_MODEL
+        value: gemini-3.1-flash-lite
+      - key: GEMINI_EMBED_MODEL
+        value: gemini-embedding-001
+      - key: VECTOR_STORE
+        value: chroma
+      - key: LOCAL_VECTORSTORE_DIR
+        value: /app/local_vectorstore
+      - key: MAX_UPLOAD_SIZE_MB
+        value: "25"
+      - key: REPORT_TTL_HOURS
+        value: "24"
+      - key: DEMO_MODE
+        value: "true"
+      - key: ENABLE_OCR_CROSSCHECK
+        value: "false"
+      - key: RATE_LIMIT_UPLOADS_PER_HOUR
+        value: "10"
+      - key: RATE_LIMIT_QUESTIONS_PER_HOUR
+        value: "60"

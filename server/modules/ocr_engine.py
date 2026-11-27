@@ -3,20 +3,40 @@
 from __future__ import annotations
 
 import re
+import threading
 from dataclasses import dataclass, field
-from typing import List
+from typing import List, Optional
 
 import numpy as np
 from PIL import Image
 
 from logger import logger
 
-try:
-    from rapidocr_onnxruntime import RapidOCR
-    _RAPID_OCR_INSTANCE = RapidOCR()
-except Exception as exc:
-    logger.warning("RapidOCR initialization warning: %s", exc)
-    _RAPID_OCR_INSTANCE = None
+_RAPID_OCR_INSTANCE = None
+_RAPID_OCR_INIT_ATTEMPTED = False
+_RAPID_OCR_LOCK = threading.Lock()
+
+
+def get_rapid_ocr():
+    """Lazy-load RapidOCR on first use to avoid startup memory overhead."""
+    global _RAPID_OCR_INSTANCE, _RAPID_OCR_INIT_ATTEMPTED
+    if _RAPID_OCR_INIT_ATTEMPTED:
+        return _RAPID_OCR_INSTANCE
+    with _RAPID_OCR_LOCK:
+        if _RAPID_OCR_INIT_ATTEMPTED:
+            return _RAPID_OCR_INSTANCE
+        _RAPID_OCR_INIT_ATTEMPTED = True
+        try:
+            from rapidocr_onnxruntime import RapidOCR
+
+            try:
+                _RAPID_OCR_INSTANCE = RapidOCR(intra_op_num_threads=1, inter_op_num_threads=1)
+            except TypeError:
+                _RAPID_OCR_INSTANCE = RapidOCR()
+        except Exception as exc:
+            logger.warning("RapidOCR initialization warning: %s", exc)
+            _RAPID_OCR_INSTANCE = None
+        return _RAPID_OCR_INSTANCE
 
 
 @dataclass
@@ -62,13 +82,14 @@ def run_traditional_ocr(pil_img: Image.Image, page_number: int = 1) -> OCRPageRe
     Run an independent traditional OCR pass (RapidOCR) on the page image.
     This serves as a ground-truth cross-check source for validation and numeric coverage.
     """
-    if _RAPID_OCR_INSTANCE is None:
+    ocr_engine = get_rapid_ocr()
+    if ocr_engine is None:
         logger.warning("RapidOCR is not available. Skipping independent OCR pass.")
         return OCRPageResult(page_number=page_number, full_text="", items=[], numeric_tokens=[])
 
     try:
         np_img = np.array(pil_img.convert("RGB"))
-        ocr_result, _ = _RAPID_OCR_INSTANCE(np_img)
+        ocr_result, _ = ocr_engine(np_img)
 
         items: List[OCRItem] = []
         lines: List[str] = []
